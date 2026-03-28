@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMTC AI Navigator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent: #38bdf8;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at top right, #1e1b4b, #0f172a);
+            color: var(--text-main);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+        }
+        .container { width: 100%; max-width: 800px; margin-top: 50px; }
+        h1 {
+            text-align: center; font-size: 3rem; margin-bottom: 0.5rem;
+            background: -webkit-linear-gradient(45deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        p.subtitle { text-align: center; color: var(--text-muted); margin-bottom: 3rem; }
+        
+        /* Updated Search Box CSS for Textarea */
+        .search-box {
+            display: flex; background: var(--glass-bg); border: 1px solid var(--glass-border);
+            padding: 8px; border-radius: 25px; backdrop-filter: blur(10px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5); margin-bottom: 2rem;
+            align-items: center; /* Centers the button vertically */
+        }
+        .search-box textarea {
+            flex: 1; background: transparent; border: none; color: white;
+            padding: 15px 25px; font-size: 1.2rem; outline: none; font-family: 'Outfit', sans-serif;
+            resize: none; /* Disables the manual dragging corner */
+            overflow-y: auto;
+        }
+        .search-box button {
+            background: var(--accent); color: #0f172a; border: none;
+            padding: 15px 30px; border-radius: 40px; font-size: 1.1rem; font-weight: 600; cursor: pointer;
+            transition: all 0.3s ease; height: fit-content; margin-right: 10px;
+        }
+        .search-box button:hover { transform: scale(1.05); box-shadow: 0 0 15px var(--accent); }
+        
+        #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+        .route-card {
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            border-radius: 20px; padding: 1.5rem; backdrop-filter: blur(10px);
+            transition: transform 0.3s ease;
+        }
+        .route-card:hover { transform: translateY(-5px); border-color: var(--accent); }
+        .route-number { font-size: 2rem; font-weight: 600; color: var(--accent); margin-bottom: 0.5rem; }
+        .route-path { font-size: 1.1rem; margin-bottom: 1rem; }
+        .badge { display: inline-block; background: rgba(56, 189, 248, 0.2); color: var(--accent); padding: 5px 10px; border-radius: 10px; font-size: 0.9rem; margin-right: 5px; }
+        .loader { display: none; text-align: center; margin: 2rem 0; color: var(--accent); font-size: 1.2rem; filter: pulse; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>BMTC AI Navigator</h1>
+    <p class="subtitle">Search for Bengaluru bus routes completely naturally via Gemini Flash.</p>
+
+    <div class="search-box">
+        <!-- Changed input to textarea for multiline support -->
+        <textarea id="query" rows="3" placeholder="e.g. Find me cheap AC buses from Majestic to ITPL..." onkeydown="handleKeyPress(event)"></textarea>
+        <button onclick="searchRoutes()">Search</button>
+    </div>
+
+    <div id="loader" class="loader">Gemini is translating to SQL & searching routes...</div>
+    <div id="results"></div>
+</div>
+
+<script>
+    async function searchRoutes() {
+        const query = document.getElementById('query').value;
+        if (!query) return;
+
+        document.getElementById('loader').style.display = 'block';
+        document.getElementById('results').innerHTML = '';
+
+        try {
+            const response = await fetch('/api/search', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: query })
+            });
+            const data = await response.json();
+            
+            document.getElementById('loader').style.display = 'none';
+
+            if (data.error) {
+                document.getElementById('results').innerHTML = `<p style="color: coral;">Error: ${data.error}</p>`;
+                return;
+            }
+            if (data.length === 0) {
+                document.getElementById('results').innerHTML = '<p>No matching bus routes found for that request.</p>';
+                return;
+            }
+
+            const resultsHtml = data.map(route => `
+                <div class="route-card">
+                    <div class="route-number">${route.route_number}</div>
+                    <div class="route-path">${route.start_point} <br><small>to</small><br> ${route.end_point}</div>
+                    <div>
+                        <span class="badge">${route.route_type}</span>
+                        <span class="badge">₹${route.fare}</span>
+                    </div>
+                </div>
+            `).join('');
+            document.getElementById('results').innerHTML = resultsHtml;
+        } catch (error) {
+            document.getElementById('loader').style.display = 'none';
+        }
+    }
+    
+    // Updated to prevent "Enter" from making a new line when we want to search
+    function handleKeyPress(e) { 
+        if (e.key === 'Enter' && !e.shiftKey) { 
+            e.preventDefault(); // Stop it from moving to the next line
+            searchRoutes(); 
+        }
+    }
+</script>
+
+</body>
+</html>
